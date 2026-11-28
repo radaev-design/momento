@@ -1,0 +1,32 @@
+:root {
+  /* Palette */
+  --burgundy: #380d19;
+  --burgundy-deep: #2a0a13;
+  --cherry: #65152a;
+  --red: #c92743;
+  --red-hover: #dc3452;
+  --red-active: #a81e37;
+  --cream: #fff7ef;
+  --champagne: #e8cdaa;
+  --white: #ffffff;
+  --text: #211519;
+  --ok: #2f8f5b;
+
+  /* Type */
+  --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Shape */
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+
+  /* Layout */
+  --header-h: 72px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --container: 1440px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

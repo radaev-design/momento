@@ -1,0 +1,125 @@
+.collection {
+  background: var(--cream);
+  color: var(--text);
+  padding: clamp(72px, 10vw, 140px) 0;
+}
+.collection .section-title { color: var(--cherry); }
+.collection .section-title em { color: var(--red); }
+.eyebrow--red { color: var(--red); }
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+/* ---------- Card ---------- */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease);
+}
+
+.card__art {
+  position: relative;
+  flex: 1;
+  min-height: 280px;
+  padding: 24px 24px 0;
+  display: grid;
+  place-items: center;
+}
+.card__art svg {
+  width: 100%;
+  height: 100%;
+  max-height: 380px;
+  transition: transform 0.9s var(--ease);
+}
+
+.card__body {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 20px 24px 24px;
+}
+.card__tag {
+  justify-self: start;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+  opacity: 0.8;
+}
+.card__title {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+.card__desc { max-width: 46ch; opacity: 0.82; }
+.card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  margin-top: 8px;
+}
+.card__price-wrap { display: grid; }
+.card__price { font-family: var(--font-serif); font-weight: 700; font-size: 1.45rem; }
+.card__meta { font-size: 0.82rem; opacity: 0.7; }
+.card .btn { min-height: 52px; padding: 0 26px; }
+
+/* темы */
+.theme-red { background: linear-gradient(150deg, #d12c48 0%, #8f1d36 55%, #65152a 100%); color: var(--cream); }
+.theme-burgundy { background: var(--burgundy); color: var(--cream); }
+.theme-champagne { background: var(--champagne); color: var(--burgundy); }
+.theme-white { background: var(--white); color: var(--text); box-shadow: inset 0 0 0 1px rgba(101, 21, 42, 0.1); }
+.theme-cherry { background: var(--cherry); color: var(--cream); }
+.theme-night { background: radial-gradient(80% 70% at 50% 20%, #5a1226 0%, #2a0a13 100%); color: var(--cream); }
+
+/* hover (desktop) / active (touch) */
+@media (hover: hover) {
+  .card:hover { transform: translateY(-6px); box-shadow: 0 34px 60px -34px rgba(56, 13, 25, 0.6); }
+  .card:hover .card__art svg { transform: scale(1.05) rotate(-1.5deg); }
+}
+.card:active { transform: scale(0.992); }
+
+/* анимации иллюстраций */
+.float-a, .float-b, .twinkle, .bar { transform-box: fill-box; transform-origin: center; }
+.float-a { animation: floatA 7s ease-in-out infinite; }
+.float-b { animation: floatB 6s ease-in-out infinite; }
+.twinkle { animation: twinkle 3.2s ease-in-out infinite; }
+.bar { animation: bar 1.6s ease-in-out infinite; transform-origin: center; }
+@keyframes floatA { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes floatB { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-12px) rotate(4deg); } }
+@keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes bar { 0%, 100% { transform: scaleY(0.55); } 50% { transform: scaleY(1.15); } }
+
+/* ---------- Tablet+ : editorial-сетка ---------- */
+@media (min-width: 768px) {
+  .grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+  .card--box { grid-column: span 7; grid-row: span 2; }
+  .card--video { grid-column: span 5; }
+  .card--hoodie { grid-column: span 5; }
+  .card--illustration { grid-column: span 5; }
+  .card--site { grid-column: span 7; }
+  .card--card { grid-column: span 12; flex-direction: row; }
+  .card--card .card__art { flex: 1.1; padding: 32px; }
+  .card--card .card__body { flex: 1; align-content: center; padding: 40px 48px 40px 16px; }
+  .card--box .card__art svg { max-height: 560px; }
+  .card--box .card__art { padding-top: 40px; }
+}
+
+@media (max-width: 420px) {
+  .card__foot .btn { width: 100%; }
+}
+
+.card--box .card__art svg { width: min(100%, 720px); height: auto; aspect-ratio: 1; max-height: none; }
