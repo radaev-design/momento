@@ -1,17 +1,30 @@
 import { useMemo, useRef, useState } from 'react'
 import { useCart } from '../context/CartContext.jsx'
-import { formatPhone, formatPrice, makeOrderId, todayISO, pluralize } from '../lib/format.js'
+import { RUSH_RATE, SERVICES, TIERS, tierLabel, unitPrice } from '../data/services.js'
+import { formatPrice, makeOrderId, todayISO, pluralize } from '../lib/format.js'
 import { sendOrder } from '../lib/order.js'
 
-const MESSENGERS = ['Telegram', 'WhatsApp', 'VK', 'Звонок']
+const BUDGETS = ['До 3 000 ₽', '3 000 – 7 000 ₽', '7 000 – 15 000 ₽', '15 000 – 30 000 ₽', 'Более 30 000 ₽', 'Обсудим лично']
+const WISHES = ['Согласовать сценарий заранее', 'Подарочное оформление', 'Отправить получателю от моего имени', 'Нужна консультация']
 
-function validate(v) {
+const TG = /^@?[A-Za-z0-9_]{5,32}$/
+const TG_LINK = /^(https?:\/\/)?(t\.me|telegram\.me)\/[A-Za-z0-9_]{5,32}\/?$/i
+
+function validContact(raw) {
+  const v = raw.trim()
+  if (!v) return false
+  if (/[A-Za-zА-Яа-я]/.test(v)) return TG.test(v) || TG_LINK.test(v)
+  const d = v.replace(/\D/g, '')
+  return d.length >= 10 && d.length <= 15
+}
+
+function validate(v, needService) {
   const e = {}
   if (v.name.trim().length < 2) e.name = 'Укажите имя'
-  if (v.phone.replace(/\D/g, '').length < 11) e.phone = 'Введите номер полностью'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = 'Проверьте адрес почты'
-  if (!v.date) e.date = 'Выберите дату'
-  else if (v.date < todayISO()) e.date = 'Дата уже прошла'
+  if (!validContact(v.contact)) e.contact = 'Укажите Telegram (@username) или телефон'
+  if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = 'Проверьте адрес почты'
+  if (v.date && v.date < todayISO()) e.date = 'Дата уже прошла'
+  if (needService && !v.svc) e.svc = 'Выберите услугу'
   if (!v.agree) e.agree = 'Нужно ваше согласие'
   return e
 }
@@ -28,43 +41,81 @@ function Field({ id, label, error, children, hint }) {
 
 export default function CheckoutForm() {
   const { lines, total, count, clear, setStep, setLastOrder } = useCart()
-  const [v, setV] = useState({ name: '', phone: '', email: '', messenger: 'Telegram', date: '', comment: '', agree: false })
+  const [v, setV] = useState({
+    name: '', contact: '', email: '', budget: '', date: '', comment: '',
+    wishes: [], rush: false, svc: '', tier: 'standard', agree: false, website: '',
+  })
   const [touched, setTouched] = useState({})
-  const [status, setStatus] = useState('idle') // idle | loading | error
+  const [status, setStatus] = useState('idle') // idle | loading | error | rate
+  const [orderId] = useState(() => makeOrderId()) // один номер на все попытки отправки
+  const openedAt = useRef(Date.now())
   const formRef = useRef(null)
-  const errors = useMemo(() => validate(v), [v])
+
+  const hasCart = lines.length > 0
+  const errors = useMemo(() => validate(v, !hasCart), [v, hasCart])
   const show = (k) => (touched[k] ? errors[k] : undefined)
 
   const set = (k) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value
-    setV((p) => ({ ...p, [k]: k === 'phone' ? formatPhone(value) : value }))
+    setV((p) => ({ ...p, [k]: value }))
   }
+  const toggleWish = (w) =>
+    setV((p) => ({ ...p, wishes: p.wishes.includes(w) ? p.wishes.filter((x) => x !== w) : [...p.wishes, w] }))
   const blur = (k) => () => setTouched((t) => ({ ...t, [k]: true }))
+
+  // Позиции заказа: из корзины или выбранные вручную
+  const orderLines = useMemo(() => {
+    if (hasCart) {
+      return lines.map((l) => ({ title: l.service.title, tierLabel: l.tierLabel, optLabels: l.optLabels, qty: l.qty, unit: l.unit }))
+    }
+    if (v.svc === '__custom') return [{ title: 'Индивидуальный заказ', tierLabel: '—', optLabels: [], qty: 1, unit: 0 }]
+    const sv = SERVICES.find((s) => s.id === v.svc)
+    if (!sv) return []
+    return [{ title: sv.title, tierLabel: tierLabel(v.tier), optLabels: [], qty: 1, unit: unitPrice(sv.id, v.tier) }]
+  }, [hasCart, lines, v.svc, v.tier])
+
+  const base = hasCart ? total : orderLines.reduce((s, l) => s + l.unit * l.qty, 0)
+  const finalTotal = v.rush ? Math.round((base * (1 + RUSH_RATE)) / 100) * 100 : base
 
   const submit = async (e) => {
     e.preventDefault()
     if (status === 'loading') return
     const keys = Object.keys(errors)
     if (keys.length) {
-      setTouched({ name: true, phone: true, email: true, date: true, agree: true })
+      setTouched({ name: true, contact: true, email: true, date: true, svc: true, agree: true })
       formRef.current?.querySelector(`[name="${keys[0]}"]`)?.focus()
       return
     }
+
+    const finish = () => {
+      setLastOrder({ id: orderId, contact: v.contact.trim() })
+      if (hasCart) clear()
+      setStep('success')
+    }
+
+    // Защита от ботов: заполненная «ловушка» или мгновенная отправка — тихо «успех» без письма
+    if (v.website || Date.now() - openedAt.current < 2000) {
+      finish()
+      return
+    }
+
     setStatus('loading')
     const order = {
-      id: makeOrderId(),
+      id: orderId,
       createdAt: Date.now(),
-      lines: lines.map((l) => ({ id: l.id, qty: l.qty })),
-      total,
-      customer: v,
+      lines: orderLines,
+      rush: v.rush,
+      total: finalTotal,
+      customer: {
+        name: v.name, contact: v.contact, email: v.email, budget: v.budget,
+        date: v.date, comment: v.comment, wishes: v.wishes,
+      },
     }
     try {
       await sendOrder(order)
-      setLastOrder({ id: order.id, messenger: v.messenger, email: v.email.trim() })
-      clear()
-      setStep('success')
-    } catch {
-      setStatus('error')
+      finish()
+    } catch (err) {
+      setStatus(err?.code === 'rate' ? 'rate' : 'error')
     }
   }
 
@@ -75,42 +126,79 @@ export default function CheckoutForm() {
 
   return (
     <form className="checkout" ref={formRef} onSubmit={submit} noValidate>
-      <div className="checkout__sum">
-        <span>{count} {pluralize(count, 'позиция', 'позиции', 'позиций')}</span>
-        <strong>{formatPrice(total)}</strong>
-      </div>
+      {hasCart ? (
+        <div className="checkout__sum">
+          <span>{count} {pluralize(count, 'позиция', 'позиции', 'позиций')}</span>
+          <strong>{formatPrice(finalTotal)}</strong>
+        </div>
+      ) : (
+        <>
+          <Field id="svc" label="Что хотите заказать" error={show('svc')}>
+            <select id="svc" name="svc" value={v.svc} onChange={set('svc')} onBlur={blur('svc')} {...aria('svc')}>
+              <option value="">Выберите услугу</option>
+              {SERVICES.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+              <option value="__custom">Индивидуальный заказ</option>
+            </select>
+          </Field>
+          {v.svc && v.svc !== '__custom' && (
+            <Field id="tier" label="Пакет">
+              <select id="tier" name="tier" value={v.tier} onChange={set('tier')}>
+                {TIERS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+              </select>
+            </Field>
+          )}
+        </>
+      )}
 
       <Field id="name" label="Ваше имя" error={show('name')}>
-        <input id="name" name="name" type="text" autoComplete="name" value={v.name} onChange={set('name')} onBlur={blur('name')} placeholder="Иван Иванов" {...aria('name')} />
+        <input id="name" name="name" type="text" autoComplete="name" value={v.name} onChange={set('name')} onBlur={blur('name')} placeholder="Анна" {...aria('name')} />
       </Field>
 
-      <Field id="phone" label="Номер для связи" error={show('phone')}>
-        <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" value={v.phone} onChange={set('phone')} onBlur={blur('phone')} placeholder="+7 999 123-45-67" {...aria('phone')} />
+      <Field id="contact" label="Telegram или телефон" error={show('contact')} hint="Так мы свяжемся с вами">
+        <input id="contact" name="contact" type="text" inputMode="text" autoComplete="off" value={v.contact} onChange={set('contact')} onBlur={blur('contact')} placeholder="@username или +7 999 123-45-67" {...aria('contact')} />
       </Field>
 
-      <Field id="email" label="Email" error={show('email')}>
-        <input id="email" name="email" type="email" inputMode="email" autoComplete="email" value={v.email} onChange={set('email')} onBlur={blur('email')} placeholder="ivan@mail.ru" {...aria('email')} />
+      <Field id="email" label="Email (необязательно)" error={show('email')}>
+        <input id="email" name="email" type="email" inputMode="email" autoComplete="email" value={v.email} onChange={set('email')} onBlur={blur('email')} placeholder="anna@mail.ru" {...aria('email')} />
+      </Field>
+
+      <Field id="budget" label="Бюджет (необязательно)">
+        <select id="budget" name="budget" value={v.budget} onChange={set('budget')}>
+          <option value="">Не указан</option>
+          {BUDGETS.map((b) => <option key={b} value={b}>{b}</option>)}
+        </select>
+      </Field>
+
+      <Field id="date" label="Желаемый срок (необязательно)" error={show('date')}>
+        <input id="date" name="date" type="date" min={todayISO()} value={v.date} onChange={set('date')} onBlur={blur('date')} {...aria('date')} />
       </Field>
 
       <fieldset className="field field--chips">
-        <legend>Где удобнее общаться</legend>
+        <legend>Дополнительные пожелания</legend>
         <div className="chips">
-          {MESSENGERS.map((m) => (
-            <label key={m} className="chipradio">
-              <input type="radio" name="messenger" value={m} checked={v.messenger === m} onChange={set('messenger')} />
-              <span>{m}</span>
+          {WISHES.map((w) => (
+            <label key={w} className="chipradio">
+              <input type="checkbox" checked={v.wishes.includes(w)} onChange={() => toggleWish(w)} />
+              <span>{w}</span>
             </label>
           ))}
         </div>
       </fieldset>
 
-      <Field id="date" label="Дата получения" error={show('date')}>
-        <input id="date" name="date" type="date" min={todayISO()} value={v.date} onChange={set('date')} onBlur={blur('date')} {...aria('date')} />
+      <Field id="comment" label="Комментарий к заказу" hint="Для кого подарок, повод, пожелания по стилю">
+        <textarea id="comment" name="comment" rows={3} value={v.comment} onChange={set('comment')} placeholder="Подарок для мамы на Новый год…" />
       </Field>
 
-      <Field id="comment" label="Комментарий" hint="Необязательно: пожелания, имя героя подарка, время доставки">
-        <textarea id="comment" name="comment" rows={3} value={v.comment} onChange={set('comment')} placeholder="Хочу оформить доставку к вечеру" />
-      </Field>
+      <div className="field field--check">
+        <label className="check">
+          <input type="checkbox" name="rush" checked={v.rush} onChange={set('rush')} />
+          <span className="check__box" aria-hidden="true" />
+          <span>Срочное выполнение (+{Math.round(RUSH_RATE * 100)}% к стоимости)</span>
+        </label>
+      </div>
+
+      {/* Ловушка для ботов: человек это поле не видит */}
+      <input className="hp" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={v.website} onChange={set('website')} />
 
       <div className="field field--check" data-invalid={Boolean(show('agree'))}>
         <label className="check">
@@ -126,9 +214,14 @@ export default function CheckoutForm() {
           Не удалось отправить заявку. Проверьте интернет и попробуйте ещё раз — или напишите нам на почту.
         </p>
       )}
+      {status === 'rate' && (
+        <p className="form-error" role="alert">
+          Заявка только что отправлялась. Подождите несколько секунд и повторите.
+        </p>
+      )}
 
-      <button type="submit" className="btn btn--primary btn--block" data-state={status === 'idle' ? undefined : status}>
-        {status === 'error' ? 'Повторить отправку' : 'Отправить заявку'}
+      <button type="submit" className="btn btn--primary btn--block" data-state={status === 'loading' ? 'loading' : undefined} disabled={status === 'loading'}>
+        {status === 'error' || status === 'rate' ? 'Повторить отправку' : 'Отправить заявку'}
       </button>
     </form>
   )
