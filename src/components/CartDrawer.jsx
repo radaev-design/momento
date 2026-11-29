@@ -25,13 +25,12 @@ function CartLines() {
         </svg>
         <h3>В корзине пока пусто</h3>
         <p>Выберите первый подарок — мы упакуем в него вашу историю.</p>
-        <a
-          href="#collection"
-          className="btn btn--primary"
-          onClick={closeCart}
-        >
+        <a href="#collection" className="btn btn--primary" onClick={closeCart}>
           Выбрать подарок
         </a>
+        <button type="button" className="btn btn--ghost" onClick={() => setStep('checkout')}>
+          Индивидуальный заказ
+        </button>
       </div>
     )
   }
@@ -40,20 +39,23 @@ function CartLines() {
     <>
       <ul className="cart-list">
         {lines.map((l) => (
-          <li key={l.id} className="cart-line">
-            <div className={`cart-line__thumb theme-${l.service.theme}`}>
-              <ServiceArt id={l.id} />
+          <li key={l.key} className="cart-line">
+            <div className={`cart-line__thumb theme-${l.service.theme || 'red'}`}>
+              <ServiceArt id={l.service.art} />
             </div>
             <div className="cart-line__main">
               <h4>{l.service.title}</h4>
-              <span className="cart-line__price">{formatPrice(l.service.price)}</span>
+              <span className="cart-line__sub">
+                {l.tierLabel}{l.optLabels.length ? ` + ${l.optLabels.join(', ')}` : ''}
+              </span>
+              <span className="cart-line__price">{formatPrice(l.unit)}</span>
               <div className="qty" role="group" aria-label={`Количество: ${l.service.title}`}>
-                <button type="button" onClick={() => setQty(l.id, l.qty - 1)} aria-label="Уменьшить количество">−</button>
+                <button type="button" onClick={() => setQty(l.key, l.qty - 1)} aria-label="Уменьшить количество">−</button>
                 <output aria-live="polite">{l.qty}</output>
-                <button type="button" onClick={() => setQty(l.id, l.qty + 1)} aria-label="Увеличить количество" disabled={l.qty >= 20}>+</button>
+                <button type="button" onClick={() => setQty(l.key, l.qty + 1)} aria-label="Увеличить количество" disabled={l.qty >= 20}>+</button>
               </div>
             </div>
-            <button type="button" className="cart-line__remove" onClick={() => remove(l.id)} aria-label={`Удалить: ${l.service.title}`}>
+            <button type="button" className="cart-line__remove" onClick={() => remove(l.key)} aria-label={`Удалить: ${l.service.title}`}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
               </svg>
@@ -68,7 +70,7 @@ function CartLines() {
           <strong>{formatPrice(total)}</strong>
         </div>
         <button type="button" className="btn btn--primary btn--block" onClick={() => setStep('checkout')}>
-          Оформить заказ
+          Оформить заявку
         </button>
         <button type="button" className="btn btn--ghost btn--block" onClick={closeCart}>
           Продолжить выбор
@@ -93,7 +95,7 @@ export default function CartDrawer() {
     const onKey = (e) => {
       if (e.key === 'Escape') closeCart()
       if (e.key === 'Tab' && panelRef.current) {
-        const list = [...panelRef.current.querySelectorAll(FOCUSABLE)].filter((el) => !el.disabled)
+        const list = [...panelRef.current.querySelectorAll(FOCUSABLE)].filter((el) => !el.disabled && el.tabIndex !== -1)
         if (!list.length) return
         const first = list[0]
         const last = list[list.length - 1]
