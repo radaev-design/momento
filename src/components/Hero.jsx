@@ -8,12 +8,12 @@ const line = { hidden: { y: '115%' }, show: { y: 0, transition: { duration: 0.95
 const fadeUp = { hidden: { opacity: 0, y: 24 }, show: { opacity: 1, y: 0, transition: { duration: 0.8, ease: EASE } } }
 
 const MARQUEE = [
-  'Персональные видео',
-  'Именная одежда',
-  'Авторские иллюстрации',
-  'Сайты-истории',
-  'Цифровые открытки',
-  'Подарочные коробки',
+  'Дизайн',
+  'Сайты в подарок',
+  'AI-видео',
+  'Реставрация фото',
+  'Оживление фото',
+  'Подарочные наборы',
 ]
 
 export default function Hero() {
@@ -31,7 +31,7 @@ export default function Hero() {
 
       <div className="container hero__grid">
         <motion.div className="hero__text" variants={container} initial={reduce ? 'show' : 'hidden'} animate="show">
-          <motion.p className="eyebrow" variants={fadeUp}>Новогодняя коллекция 2026</motion.p>
+          <motion.p className="eyebrow" variants={fadeUp}>Новогодние цифровые подарки 2026</motion.p>
 
           <h1 className="hero__title">
             <span className="mask">
@@ -45,22 +45,22 @@ export default function Hero() {
           </h1>
 
           <motion.p className="hero__sub" variants={fadeUp}>
-            Создаём персональные подарки, которые рассказывают истории, вызывают эмоции и остаются в памяти.
+            Персональные видео, сайты, дизайн и оживлённые фотографии — цифровые подарки, созданные специально для вашего человека.
           </motion.p>
 
           <motion.div className="hero__actions" variants={fadeUp}>
             <a href="#collection" className="btn btn--primary">Создать свой подарок</a>
-            <a href="#collection" className="link-arrow">
-              Исследовать коллекцию <span aria-hidden="true">↓</span>
+            <a href="#bundles" className="link-arrow">
+              Готовые наборы <span aria-hidden="true">↓</span>
             </a>
           </motion.div>
         </motion.div>
 
         <div className="hero__art">
           <GiftArt />
-          <motion.span className="chip chip--1" {...float(0, 8)}>Персональное видео</motion.span>
-          <motion.span className="chip chip--2" {...float(0.8, 10)}>Именной худи</motion.span>
-          <motion.span className="chip chip--3" {...float(1.6, 7)}>Сайт-история</motion.span>
+          <motion.span className="chip chip--1" {...float(0, 8)}>AI-видео</motion.span>
+          <motion.span className="chip chip--2" {...float(0.8, 10)}>Оживлённые фото</motion.span>
+          <motion.span className="chip chip--3" {...float(1.6, 7)}>Сайт в подарок</motion.span>
         </div>
       </div>
 
