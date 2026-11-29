@@ -1,5 +1,6 @@
 import { ORDER_EMAIL } from '../lib/order.js'
 import { SOCIALS } from '../data/site.js'
+import Logo from './Logo.jsx'
 
 function Social({ href, children }) {
   return href ? (
@@ -15,7 +16,7 @@ export default function Footer() {
       <div className="container footer__inner">
         <div className="footer__brand">
           <a href="#top" className="logo" aria-label="MOMENTO — наверх">
-            Momento<span className="logo__dot">.</span>
+            <Logo />
           </a>
           <p>Дарите не вещи. Дарите моменты.</p>
         </div>
