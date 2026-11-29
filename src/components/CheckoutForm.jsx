@@ -2,9 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { useCart } from '../context/CartContext.jsx'
 import { RUSH_RATE, SERVICES, TIERS, tierLabel, unitPrice } from '../data/services.js'
 import { formatPrice, makeOrderId, todayISO, pluralize } from '../lib/format.js'
-import { sendOrder } from '../lib/order.js'
+import { mailtoFallback, sendOrder } from '../lib/order.js'
 
-const BUDGETS = ['До 3 000 ₽', '3 000 – 7 000 ₽', '7 000 – 15 000 ₽', '15 000 – 30 000 ₽', 'Более 30 000 ₽', 'Обсудим лично']
 const WISHES = ['Согласовать сценарий заранее', 'Подарочное оформление', 'Отправить получателю от моего имени', 'Нужна консультация']
 
 const TG = /^@?[A-Za-z0-9_]{5,32}$/
@@ -29,6 +28,13 @@ function validate(v, needService) {
   return e
 }
 
+function reasonText(err) {
+  if (err?.code === 'network') return 'Нет соединения с сервером заявок.'
+  if (err?.code === 'timeout') return 'Сервер заявок долго не отвечает.'
+  if (err?.code === 'server') return `Сервер заявок ответил: ${err.message}`
+  return ''
+}
+
 function Field({ id, label, error, children, hint }) {
   return (
     <div className="field" data-invalid={Boolean(error)}>
@@ -42,11 +48,13 @@ function Field({ id, label, error, children, hint }) {
 export default function CheckoutForm() {
   const { lines, total, count, clear, setStep, setLastOrder } = useCart()
   const [v, setV] = useState({
-    name: '', contact: '', email: '', budget: '', date: '', comment: '',
+    name: '', contact: '', email: '', date: '', comment: '',
     wishes: [], rush: false, svc: '', tier: 'standard', agree: false, website: '',
   })
   const [touched, setTouched] = useState({})
   const [status, setStatus] = useState('idle') // idle | loading | error | rate
+  const [reason, setReason] = useState('')
+  const [fallback, setFallback] = useState('')
   const [orderId] = useState(() => makeOrderId()) // один номер на все попытки отправки
   const openedAt = useRef(Date.now())
   const formRef = useRef(null)
@@ -63,7 +71,6 @@ export default function CheckoutForm() {
     setV((p) => ({ ...p, wishes: p.wishes.includes(w) ? p.wishes.filter((x) => x !== w) : [...p.wishes, w] }))
   const blur = (k) => () => setTouched((t) => ({ ...t, [k]: true }))
 
-  // Позиции заказа: из корзины или выбранные вручную
   const orderLines = useMemo(() => {
     if (hasCart) {
       return lines.map((l) => ({ title: l.service.title, tierLabel: l.tierLabel, optLabels: l.optLabels, qty: l.qty, unit: l.unit }))
@@ -100,6 +107,7 @@ export default function CheckoutForm() {
     }
 
     setStatus('loading')
+    setReason('')
     const order = {
       id: orderId,
       createdAt: Date.now(),
@@ -107,7 +115,7 @@ export default function CheckoutForm() {
       rush: v.rush,
       total: finalTotal,
       customer: {
-        name: v.name, contact: v.contact, email: v.email, budget: v.budget,
+        name: v.name, contact: v.contact, email: v.email,
         date: v.date, comment: v.comment, wishes: v.wishes,
       },
     }
@@ -115,6 +123,8 @@ export default function CheckoutForm() {
       await sendOrder(order)
       finish()
     } catch (err) {
+      setFallback(mailtoFallback(order))
+      setReason(reasonText(err))
       setStatus(err?.code === 'rate' ? 'rate' : 'error')
     }
   }
@@ -162,13 +172,6 @@ export default function CheckoutForm() {
         <input id="email" name="email" type="email" inputMode="email" autoComplete="email" value={v.email} onChange={set('email')} onBlur={blur('email')} placeholder="anna@mail.ru" {...aria('email')} />
       </Field>
 
-      <Field id="budget" label="Бюджет (необязательно)">
-        <select id="budget" name="budget" value={v.budget} onChange={set('budget')}>
-          <option value="">Не указан</option>
-          {BUDGETS.map((b) => <option key={b} value={b}>{b}</option>)}
-        </select>
-      </Field>
-
       <Field id="date" label="Желаемый срок (необязательно)" error={show('date')}>
         <input id="date" name="date" type="date" min={todayISO()} value={v.date} onChange={set('date')} onBlur={blur('date')} {...aria('date')} />
       </Field>
@@ -210,9 +213,11 @@ export default function CheckoutForm() {
       </div>
 
       {status === 'error' && (
-        <p className="form-error" role="alert">
-          Не удалось отправить заявку. Проверьте интернет и попробуйте ещё раз — или напишите нам на почту.
-        </p>
+        <div className="form-error" role="alert">
+          <p>Не удалось отправить заявку. Попробуйте ещё раз или отправьте её письмом.</p>
+          {reason && <p className="form-error__detail">{reason}</p>}
+          {fallback && <a className="form-error__mail" href={fallback}>Отправить письмом</a>}
+        </div>
       )}
       {status === 'rate' && (
         <p className="form-error" role="alert">
