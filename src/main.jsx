@@ -18,6 +18,7 @@ import './styles/hero.css'
 import './styles/collection.css'
 import './styles/sections.css'
 import './styles/cart.css'
+import './styles/shop.css'
 
 import App from './App.jsx'
 
