@@ -1,14 +1,14 @@
 import { formatDateRu, formatDateShort, formatPrice } from './format.js'
 
 // Почта, на которую приходят заявки (через FormSubmit, бэкенд не нужен).
-// При самой первой отправке FormSubmit пришлёт на эту почту письмо
-// со ссылкой «Activate Form» — её нужно нажать один раз (проверьте и «Спам»).
+// При первой отправке FormSubmit пришлёт на эту почту письмо со ссылкой
+// «Activate Form» — её нужно нажать один раз (проверьте и «Спам»).
 export const ORDER_EMAIL = 'momento.info24@gmail.com'
 const ENDPOINT = `https://formsubmit.co/ajax/${ORDER_EMAIL}`
 
 const SENT_KEY = 'momento-last-sent-v1'
-const DUPLICATE_WINDOW = 10 * 60 * 1000 // тот же заказ в течение 10 минут не отправляем повторно
-const MIN_GAP = 20 * 1000 // не чаще одной заявки в 20 секунд
+const DUPLICATE_WINDOW = 10 * 60 * 1000
+const MIN_GAP = 20 * 1000
 
 let inflight = null
 
@@ -47,57 +47,67 @@ export function buildPayload(order) {
       const price = l.unit ? ` × ${l.qty} = ${formatPrice(l.unit * l.qty)}` : ''
       return `${l.title} [${l.tierLabel}]${opts}${price}`
     })
-    .join('\n')
+    .join(' | ')
 
   // Порядок ключей = порядок строк в письме
   return {
-    _subject: `🎄 Новая заявка MOMENTO ${order.id}`,
+    _subject: `Новая заявка MOMENTO ${order.id}`,
     _template: 'table',
     _captcha: 'false',
     _honey: '',
     ...(c.email.trim() ? { _replyto: c.email.trim() } : {}),
 
-    '━━ КЛИЕНТ ━━': '',
+    'ID заказа': order.id,
     'Имя': c.name.trim(),
     'Telegram / телефон': c.contact.trim(),
     'Email': c.email.trim() || '—',
-
-    '━━ ЗАКАЗ ━━': '',
     'Услуги и пакеты': items,
     'Срочно': order.rush ? 'ДА (+30%)' : 'нет',
     'Сумма': order.total ? formatPrice(order.total) : 'нужно рассчитать',
-    'Бюджет клиента': c.budget || '—',
     'Желаемый срок': c.date ? formatDateRu(c.date) : '—',
     'Доп. пожелания': c.wishes.length ? c.wishes.join(', ') : '—',
     'Комментарий': c.comment.trim() || '—',
-
-    '━━ ТЕХНИЧЕСКОЕ ━━': '',
     'Дата заявки': formatDateShort(new Date(order.createdAt)),
     'Источник': 'сайт MOMENTO',
-    'ID заказа': order.id,
   }
+}
+
+// Запасной вариант: письмо через почтовое приложение клиента
+export function mailtoFallback(order) {
+  const body = Object.entries(buildPayload(order))
+    .filter(([k]) => !k.startsWith('_'))
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('\n')
+  return `mailto:${ORDER_EMAIL}?subject=${encodeURIComponent('Заявка MOMENTO ' + order.id)}&body=${encodeURIComponent(body.slice(0, 1500))}`
 }
 
 async function post(order) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 20000)
+  let res
   try {
-    const res = await fetch(ENDPOINT, {
+    res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(buildPayload(order)),
       signal: controller.signal,
     })
-    const data = await res.json().catch(() => ({}))
-    const ok = res.ok && data.success !== false && data.success !== 'false'
-    if (!ok) {
-      console.error('[MOMENTO] FormSubmit ответил ошибкой:', res.status, data)
-      throw new Error(data.message || 'send failed')
-    }
-    return data
+  } catch (e) {
+    const err = new Error(e?.name === 'AbortError' ? 'timeout' : 'network')
+    err.code = err.message
+    throw err
   } finally {
     clearTimeout(timer)
   }
+  const data = await res.json().catch(() => ({}))
+  const ok = res.ok && data.success !== false && data.success !== 'false'
+  if (!ok) {
+    console.error('[MOMENTO] FormSubmit ответил ошибкой:', res.status, data)
+    const err = new Error(data.message || `HTTP ${res.status}`)
+    err.code = 'server'
+    throw err
+  }
+  return data
 }
 
 export async function sendOrder(order) {
