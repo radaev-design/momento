@@ -2,9 +2,8 @@ import { CartProvider } from './context/CartContext.jsx'
 import Header from './components/Header.jsx'
 import Hero from './components/Hero.jsx'
 import Collection from './components/Collection.jsx'
-import HowItWorks from './components/HowItWorks.jsx'
 import Bundles from './components/Bundles.jsx'
-import Trust from './components/Trust.jsx'
+import HowItWorks from './components/HowItWorks.jsx'
 import Reviews from './components/Reviews.jsx'
 import Faq from './components/Faq.jsx'
 import FinalCta from './components/FinalCta.jsx'
@@ -20,9 +19,8 @@ export default function App() {
       <main>
         <Hero />
         <Collection />
-        <HowItWorks />
         <Bundles />
-        <Trust />
+        <HowItWorks />
         <Reviews />
         <Faq />
         <FinalCta />
