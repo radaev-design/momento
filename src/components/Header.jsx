@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { useCart } from '../context/CartContext.jsx'
 
 const NAV = [
-  { href: '#collection', label: 'Коллекция' },
-  { href: '#how', label: 'Как это работает' },
-  { href: '#occasions', label: 'Поводы' },
+  { href: '#collection', label: 'Каталог' },
+  { href: '#bundles', label: 'Наборы' },
+  { href: '#how', label: 'Как заказать' },
+  { href: '#reviews', label: 'Отзывы' },
   { href: '#contacts', label: 'Контакты' },
 ]
 
