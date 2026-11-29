@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useCart } from '../context/CartContext.jsx'
+import Logo from './Logo.jsx'
 
 const NAV = [
   { href: '#collection', label: 'Каталог' },
@@ -40,7 +41,7 @@ export default function Header() {
     <header className="header" data-scrolled={scrolled}>
       <div className="container header__inner">
         <a href="#top" className="logo" aria-label="MOMENTO — на главную">
-          Momento<span className="logo__dot">.</span>
+          <Logo />
         </a>
 
         <nav className="nav" aria-label="Основная навигация">
