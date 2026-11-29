@@ -20,6 +20,7 @@ import './styles/sections.css'
 import './styles/cart.css'
 import './styles/shop.css'
 import './styles/chat.css'
+import './styles/ny.css'
 
 import App from './App.jsx'
 
