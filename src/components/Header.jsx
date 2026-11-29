@@ -12,12 +12,28 @@ const NAV = [
 export default function Header() {
   const { count, openCart } = useCart()
   const [scrolled, setScrolled] = useState(false)
+  const [active, setActive] = useState('')
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24)
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24)
+      if (window.scrollY < 300) setActive('')
+    }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // подсветка текущего раздела
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return
+    const els = NAV.map((n) => document.querySelector(n.href)).filter(Boolean)
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive('#' + e.target.id)),
+      { rootMargin: '-45% 0px -50% 0px' }
+    )
+    els.forEach((el) => io.observe(el))
+    return () => io.disconnect()
   }, [])
 
   return (
@@ -29,7 +45,7 @@ export default function Header() {
 
         <nav className="nav" aria-label="Основная навигация">
           {NAV.map((item) => (
-            <a key={item.href} href={item.href}>
+            <a key={item.href} href={item.href} aria-current={active === item.href ? 'true' : undefined}>
               {item.label}
             </a>
           ))}
